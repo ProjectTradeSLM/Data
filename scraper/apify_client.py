@@ -59,13 +59,23 @@ class ApifyClient:
         return None
 
     def dataset_items(self, actor_id: str, run_id: str) -> list[dict[str, Any]]:
+        """Fetch dataset items for a run via its defaultDatasetId (correct endpoint)."""
         if not self.token:
             return []
-        url = f"{APIFY_BASE_URL}/acts/{actor_id}/runs/{run_id}/dataset/items"
+        status = self.run_status(actor_id, run_id) or {}
+        dataset_id = (status.get("data") or {}).get("defaultDatasetId")
+        if not dataset_id:
+            return []
+        return self.dataset_items_by_id(dataset_id)
+
+    def dataset_items_by_id(self, dataset_id: str) -> list[dict[str, Any]]:
+        if not self.token:
+            return []
+        url = f"{APIFY_BASE_URL}/datasets/{dataset_id}/items?limit=1000"
         req = urllib.request.Request(url, headers=self._headers(), method="GET")
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.loads(resp.read().decode())
         except Exception as e:  # noqa: BLE001
-            print(f"[apify] error fetching dataset {run_id}: {e!r}")
-        return []
+            print(f"[apify] error fetching dataset {dataset_id}: {e!r}", flush=True)
+            return []
